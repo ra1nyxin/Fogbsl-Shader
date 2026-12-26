@@ -73,12 +73,17 @@ vec4 GetLightFromNeighbors(sampler3D lighttex, ivec3 pos) {
 }
 
 //Includes//
+#include "/lib/lighting/dynamicHandlight.glsl"
 #include "/lib/color/blocklightColor.glsl"
 #include "/lib/util/voxelMapHelper.glsl"
 #include "/lib/lighting/voxelColorFetch.glsl"
 
 //Program//
 void main() {
+	#ifdef ACTIVE_PLAYER_LIGHTS
+	if (all(equal(gl_GlobalInvocationID, uvec3(0)))) ResolveRemoteLights();
+	#endif
+
 	int iFrameMod2 = int(framemod2);
 
 	ivec3 pos = ivec3(gl_GlobalInvocationID);

@@ -8,7 +8,7 @@ const uint EMITTER_GLOW_LICHEN = 6u;
 const uint EMITTER_SEA_LANTERN_OR_BEACON = 7u;
 const uint EMITTER_SOUL_LANTERN_OR_CAMPFIRE = 8u;
 const uint EMITTER_WARM_LIGHT_15 = 9u;
-const uint EMITTER_SHROOMLIGHT_OR_LAVA_BUCKET = 10u;
+const uint EMITTER_SHROOMLIGHT = 10u;
 const uint EMITTER_MAGMA_BLOCK = 11u;
 const uint EMITTER_SMALL_AMETHYST_BUD = 12u;
 const uint EMITTER_MEDIUM_AMETHYST_BUD = 13u;
@@ -21,6 +21,7 @@ const uint EMITTER_VERDANT_FROGLIGHT = 19u;
 const uint EMITTER_PEARLESCENT_FROGLIGHT = 20u;
 const uint EMITTER_SEA_PICKLE = 21u;
 const uint EMITTER_FIREFLY_BUSH = 22u;
+const uint EMITTER_LAVA_BUCKET = 23u;
 
 // Iris reports the default block state for block items and the item ID otherwise.
 uint HeldEmitter(int id) {
@@ -33,7 +34,8 @@ uint HeldEmitter(int id) {
     if (id == 16419 || id == 619 || id == 15519 || id == 225) return EMITTER_SEA_LANTERN_OR_BEACON;
     if (id == 15119 || id == 15619 || id == 219 || id == 15019 || id == 119) return EMITTER_SOUL_LANTERN_OR_CAMPFIRE;
     if (id == 15014 || id == 114 || id == 15114 || id == 15614 || id == 214) return EMITTER_WARM_LIGHT_15;
-    if (id == 15102 || id == 202 || id == 700) return EMITTER_SHROOMLIGHT_OR_LAVA_BUCKET;
+    if (id == 15102 || id == 202) return EMITTER_SHROOMLIGHT;
+    if (id == 700) return EMITTER_LAVA_BUCKET;
     if (id == 16402 || id == 300) return EMITTER_MAGMA_BLOCK;
     if (id == 15047 || id == 900) return EMITTER_SMALL_AMETHYST_BUD;
     if (id == 16347 || id == 1000) return EMITTER_MEDIUM_AMETHYST_BUD;
@@ -65,7 +67,8 @@ EmitterData GetEmitterData(uint kind) {
         case EMITTER_SEA_LANTERN_OR_BEACON: return EmitterData(15u, 18);
         case EMITTER_SOUL_LANTERN_OR_CAMPFIRE: return EmitterData(10u, 18);
         case EMITTER_WARM_LIGHT_15: return EmitterData(15u, 13);
-        case EMITTER_SHROOMLIGHT_OR_LAVA_BUCKET: return EmitterData(15u, 1);
+        case EMITTER_SHROOMLIGHT:
+        case EMITTER_LAVA_BUCKET: return EmitterData(15u, 1);
         case EMITTER_MAGMA_BLOCK: return EmitterData(3u, 1);
         case EMITTER_SMALL_AMETHYST_BUD: return EmitterData(1u, 46);
         case EMITTER_MEDIUM_AMETHYST_BUD: return EmitterData(2u, 46);

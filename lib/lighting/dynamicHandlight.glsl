@@ -7,10 +7,22 @@ vec3 RemoteLightGridPosition(uint entry) {
     return vec3(entry & 511u, (entry >> 18u) & 511u, (entry >> 9u) & 511u);
 }
 
+#if defined VSH || defined CSH
+// Row 0 holds the eight final lights and the candidate count. Rows 1 and
+// 2 are a deduplication table and its dense list, cleared by Iris each frame.
+layout(r32ui) coherent uniform uimage2D remoteLightImg;
+const ivec2 candidateCountCoord = ivec2(remoteLightCapacity, 0);
+const int candidateCapacity = 1024;
+
+float RemoteDistanceSq(uint entry) {
+    vec3 offset = RemoteLightGridPosition(entry) - 256.0;
+    return dot(offset, offset);
+}
+#endif
+
 #ifdef VSH
 uniform int entityId;
 uniform int currentRenderedItemId;
-layout(r32ui) uniform uimage2D remoteLightImg;
 
 void RecordRemoteLight(vec3 pos) {
     if (entityId != 10105) return;
@@ -19,42 +31,84 @@ void RecordRemoteLight(vec3 pos) {
 
     uvec3 q = uvec3(floor(pos * 4.0 + 256.5));
     uint entry = q.x | (q.z << 9u) | (q.y << 18u) | (kind << 27u);
-    vec3 offset = vec3(q) - 256.0;
-    float distanceSq = dot(offset, offset);
-    // A rotated half-block cube can span three quarter-grid steps.
-    // Glowstone and jack o'lantern share IDs with lanterns and campfires.
-    bool cube = kind == EMITTER_SEA_LANTERN_OR_BEACON || kind == EMITTER_MAGMA_BLOCK ||
-                kind == EMITTER_WARM_LIGHT_15 || currentRenderedItemId == 15102 || currentRenderedItemId == 202 ||
-                kind == EMITTER_CRYING_OBSIDIAN || kind == EMITTER_OCHRE_FROGLIGHT ||
-                kind == EMITTER_VERDANT_FROGLIGHT || kind == EMITTER_PEARLESCENT_FROGLIGHT;
-    float span = cube ? 3.0 : 2.0;
-    // If another invocation won the farthest slot, recheck all candidates.
-    // Bound retries so contending vertices never wait on each other.
-    // Give candidates within 16 blocks more chances under contention.
-    int attempts = distanceSq <= 64.0 * 64.0 ? 4 * remoteLightCapacity : remoteLightCapacity;
-    for (int attempt = 0; attempt < attempts; ++attempt) {
-        uint worst = entry;
-        float worstSq = distanceSq;
+    // Claim one slot per distinct vertex. Only the first writer appends it.
+    uint hash = (entry * 2654435769u) >> 22u;
+    for (int i = 0; i < candidateCapacity; ++i) {
+        int slot = (int(hash) + i) % candidateCapacity;
+        uint prev = imageAtomicCompSwap(remoteLightImg, ivec2(slot, 1), 0u, entry);
+        if (prev == entry) return;
+        if (prev == 0u) {
+            int index = int(imageAtomicAdd(remoteLightImg, candidateCountCoord, 1u));
+            imageStore(remoteLightImg, ivec2(index, 2), uvec4(entry));
+            return;
+        }
+    }
+
+    // Full table only: keep the nearest keys. Each failed swap means a
+    // competing writer strictly improved a slot. No locks or spin waits.
+    for (;;) {
+        uint farthest = entry;
+        float farthestSq = RemoteDistanceSq(entry);
         ivec2 target = ivec2(0);
-        for (int i = 0; i < remoteLightCapacity; ++i) {
-            ivec2 slot = ivec2(i, 0);
+        for (int i = 0; i < candidateCapacity; ++i) {
+            ivec2 slot = ivec2(i, 1);
             uint prev = imageAtomicCompSwap(remoteLightImg, slot, 0u, entry);
-            if (prev == 0u || prev == entry) return;
-            vec3 grid = RemoteLightGridPosition(prev);
-            // Keep the first vertex fixed so a series of nearby vertices
-            // cannot move the anchor across multiple held items.
-            vec3 delta = vec3(q) - grid;
-            if ((prev >> 27u) == kind && all(lessThanEqual(abs(delta), vec3(span)))) return;
-            vec3 other = grid - 256.0;
-            float otherSq = dot(other, other);
-            if (otherSq > worstSq || (otherSq == worstSq && prev > worst)) {
-                worst = prev;
-                worstSq = otherSq;
+            if (prev == entry) return;
+            float d2 = RemoteDistanceSq(prev);
+            if (d2 > farthestSq || (d2 == farthestSq && prev > farthest)) {
+                farthestSq = d2;
+                farthest = prev;
                 target = slot;
             }
         }
-        if (worst == entry) return;
-        if (imageAtomicCompSwap(remoteLightImg, target, worst, entry) == worst) return;
+        if (farthest == entry) return;
+        if (imageAtomicCompSwap(remoteLightImg, target, farthest, entry) == farthest) return;
+    }
+}
+#elif defined CSH
+// One invocation after the shadow draw owns the dense list. Choose the
+// nearest unclaimed vertex, breaking distance ties by packed key. Its
+// position fixes both group membership and rank for the whole iteration.
+void ResolveRemoteLights() {
+    int count = int(imageLoad(remoteLightImg, candidateCountCoord).r);
+    // Overflow replacements update only the full hash table, which is
+    // already dense. Below capacity, use the compact append list.
+    int row = count == candidateCapacity ? 1 : 2;
+    for (int slot = 0; slot < remoteLightCapacity && count > 0; ++slot) {
+        uint anchor = 0u;
+        float nearestSq = 1e9;
+        for (int i = 0; i < count; ++i) {
+            uint entry = imageLoad(remoteLightImg, ivec2(i, row)).r;
+            float d2 = RemoteDistanceSq(entry);
+            if (d2 < nearestSq || (d2 == nearestSq && entry < anchor)) {
+                nearestSq = d2;
+                anchor = entry;
+            }
+        }
+
+        uint kind = anchor >> 27u;
+        bool cube = kind == EMITTER_SEA_LANTERN_OR_BEACON || kind == EMITTER_MAGMA_BLOCK ||
+                    kind == EMITTER_WARM_LIGHT_15 || kind == EMITTER_SHROOMLIGHT ||
+                    kind == EMITTER_CRYING_OBSIDIAN || kind == EMITTER_OCHRE_FROGLIGHT ||
+                    kind == EMITTER_VERDANT_FROGLIGHT || kind == EMITTER_PEARLESCENT_FROGLIGHT;
+        vec3 center = RemoteLightGridPosition(anchor);
+        vec3 span = vec3(cube ? 3.0 : 2.0);
+        uint emission = anchor;
+        int remaining = 0;
+        for (int i = 0; i < count; ++i) {
+            uint entry = imageLoad(remoteLightImg, ivec2(i, row)).r;
+            vec3 delta = abs(RemoteLightGridPosition(entry) - center);
+            if ((entry >> 27u) == kind && all(lessThanEqual(delta, span))) {
+                // Y, then Z, then X. The emission point never moves the anchor.
+                emission = max(emission, entry);
+            } else {
+                if (remaining != i) imageStore(remoteLightImg, ivec2(remaining, row), uvec4(entry));
+                ++remaining;
+            }
+        }
+        imageStore(remoteLightImg, ivec2(slot, 0), uvec4(emission));
+        memoryBarrierImage();
+        count = remaining;
     }
 }
 #else
