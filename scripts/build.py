@@ -7,7 +7,7 @@ from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = "1.4.0"
+VERSION = "1.4.1"
 DIRS = ("lang", "lib", "program", "tex", "world-1", "world0", "world1")
 FILES = (
     "block.properties",

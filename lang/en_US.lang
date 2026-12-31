@@ -92,8 +92,8 @@ screen.EXTRAS=Extras
 
 #Settings
 option.ABOUT=By Capt Tatsu & ra1nyxin
-option.ABOUT.comment=FOGBSL 1.4.0
-value.ABOUT.0=1.4.0
+option.ABOUT.comment=FOGBSL 1.4.1
+value.ABOUT.0=1.4.1
 
 #Lighting
 option.SHADOW=Realtime Shadows

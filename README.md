@@ -1,7 +1,7 @@
 <h1 align="center">FOGBSL Shader</h1>
 
 <p align="center">
-  <a href="https://github.com/ra1nyxin/Fogbsl-Shader"><img src="https://img.shields.io/badge/FOGBSL-1.4.0-6f42c1?style=flat-square" alt="FOGBSL 1.4.0"></a>
+  <a href="https://github.com/ra1nyxin/Fogbsl-Shader"><img src="https://img.shields.io/badge/FOGBSL-1.4.1-6f42c1?style=flat-square" alt="FOGBSL 1.4.1"></a>
   <a href="https://www.minecraft.net/"><img src="https://img.shields.io/badge/Minecraft-26.2-62B47A?style=flat-square" alt="Minecraft 26.2"></a>
   <a href="https://irisshaders.dev/"><img src="https://img.shields.io/badge/Shader%20loader-Iris-4c9aff?style=flat-square" alt="Iris"></a>
 </p>
@@ -51,7 +51,7 @@ MEDIUM 默认使用深度信息重建光束，开启折射、Distant Horizons �
 2. 从 [Releases](https://github.com/ra1nyxin/Fogbsl-Shader/releases) 下载所选版本的 ZIP，**不用解压**
 3. 进入游戏，打开「视频设置 → 光影包」，将 ZIP 放进当前实例的 `shaderpacks` 文件夹，选中对应的 FOGBSL 光影包
 
-使用 PCL 等启动器时，请确认打开的是当前实例的目录，例如 `.minecraft/shaderpacks/FOGBSL-1.4.0-LOW.zip`。
+使用 PCL 等启动器时，请确认打开的是当前实例的目录，例如 `.minecraft/shaderpacks/FOGBSL-1.4.1-LOW.zip`。
 
 ## 洞穴里的光
 
