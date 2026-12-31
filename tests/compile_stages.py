@@ -77,7 +77,6 @@ for tier, path in packs.items():
                         source = source.replace(
                             "#define VSH", "#define VSH\nin int dhMaterialId;", 1
                         )
-                    # A blanket upgrade to 430 hid missing image/bit operations in test.4.
                     declared = int(re.search(r"#version (\d+)", source)[1])
                     level = max(330, declared) if tier == "Low" or (ext == "fsh" and stage.startswith("gbuffers_")) else 430
                     return re.sub(

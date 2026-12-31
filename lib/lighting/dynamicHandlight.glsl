@@ -165,8 +165,6 @@ float RemoteHandlight(vec3 pos) {
         #if __VERSION__ >= 400
         int i = findLSB(mask);
         #else
-        // Iris can compile text and block entity fragments as GLSL 330.
-        // Isolate one power of two, exactly representable even for bit 31.
         int i = int(log2(float(mask & (0u - mask))) + 0.5);
         #endif
         mask &= mask - 1u;
